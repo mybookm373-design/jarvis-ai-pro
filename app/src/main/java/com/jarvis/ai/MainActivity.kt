@@ -1,32 +1,37 @@
 package com.jarvis.ai
 
+import android.Manifest
 import android.app.Activity
-import android.os.Bundle
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
-import android.widget.*
-import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
-import java.util.Locale
+import android.view.Gravity
+import android.view.View
+import android.widget.*
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
-    private lateinit var answer: TextView
+    private lateinit var chat: LinearLayout
     private lateinit var input: EditText
+    private lateinit var status: TextView
     private lateinit var tts: TextToSpeech
-
-    private var ttsReady = false
 
     private val cyan = Color.rgb(0, 220, 255)
     private val dark = Color.rgb(3, 9, 24)
+    private val white = Color.WHITE
+
+    private var ttsReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,153 +39,328 @@ class MainActivity : Activity() {
         window.statusBarColor = dark
         window.navigationBarColor = dark
 
-        tts = TextToSpeech(this) { result ->
-            if (result == TextToSpeech.SUCCESS) {
-                ttsReady = tts.setLanguage(Locale("ru")) >=
-                        TextToSpeech.LANG_AVAILABLE
-            }
+        tts = TextToSpeech(this, this)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 20, 18, 15)
+            setBackgroundColor(dark)
         }
 
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.gravity = Gravity.CENTER_HORIZONTAL
-        root.setPadding(22, 25, 22, 25)
-        root.setBackgroundColor(dark)
-
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-
-        val title = TextView(this)
-        title.text = "J.A.R.V.I.S"
-        title.textSize = 36f
-        title.typeface = Typeface.DEFAULT_BOLD
-        title.setTextColor(cyan)
-        title.gravity = Gravity.CENTER
-
-        val subtitle = TextView(this)
-        subtitle.text = "PERSONAL AI ASSISTANT"
-        subtitle.textSize = 13f
-        subtitle.setTextColor(Color.LTGRAY)
-        subtitle.gravity = Gravity.CENTER
-
-        val status = TextView(this)
-        status.text = "\n● SYSTEM ONLINE\n"
-        status.textSize = 16f
-        status.setTextColor(Color.GREEN)
-        status.gravity = Gravity.CENTER
-
-        val circle = TextView(this)
-        circle.text = "◉"
-        circle.textSize = 110f
-        circle.setTextColor(cyan)
-        circle.gravity = Gravity.CENTER
-        circle.setPadding(0, 20, 0, 20)
-
-        val listening = TextView(this)
-        listening.text = "JARVIS IS READY"
-        listening.textSize = 14f
-        listening.setTextColor(cyan)
-        listening.gravity = Gravity.CENTER
-
-        answer = TextView(this)
-        answer.text = "Салом! Ман JARVIS ҳастам."
-        answer.textSize = 17f
-        answer.setTextColor(Color.WHITE)
-        answer.gravity = Gravity.CENTER
-        answer.setPadding(15, 20, 15, 20)
-        answer.background = makeBox()
-
-        input = EditText(this)
-        input.hint = "Ба JARVIS фармон диҳед..."
-        input.setHintTextColor(Color.GRAY)
-        input.setTextColor(Color.WHITE)
-        input.setSingleLine(true)
-        input.setPadding(18, 15, 18, 15)
-        input.background = makeBox()
-
-        val send = makeButton("SEND MESSAGE")
-        val voice = makeButton("🎤 VOICE COMMAND")
-        val settings = makeButton("⚙ OPEN SETTINGS")
-        val camera = makeButton("📷 OPEN CAMERA")
-        val youtube = makeButton("▶ OPEN YOUTUBE")
-        val browser = makeButton("🌐 OPEN BROWSER")
-
-        send.setOnClickListener {
-            respond(input.text.toString())
+        val header = TextView(this).apply {
+            text = "J.A.R.V.I.S"
+            textSize = 34f
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cyan)
+            setPadding(0, 10, 0, 5)
         }
 
-        voice.setOnClickListener {
+        val subtitle = TextView(this).apply {
+            text = "PERSONAL ARTIFICIAL INTELLIGENCE"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+        }
+
+        status = TextView(this).apply {
+            text = "● SYSTEM ONLINE"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.GREEN)
+            setPadding(0, 15, 0, 15)
+        }
+
+        val robot = TextView(this).apply {
+            text = "◉"
+            textSize = 85f
+            gravity = Gravity.CENTER
+            setTextColor(cyan)
+        }
+
+        chat = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 12, 12, 12)
+        }
+
+        val scroll = ScrollView(this).apply {
+            addView(chat)
+            background = box()
+        }
+
+        input = EditText(this).apply {
+            hint = "Ба JARVIS нависед..."
+            setHintTextColor(Color.GRAY)
+            setTextColor(white)
+            textSize = 16f
+            setPadding(15, 12, 15, 12)
+            background = box()
+            maxLines = 3
+        }
+
+        val send = button("➤ SEND MESSAGE") {
+            val message = input.text.toString()
+            input.text.clear()
+            processCommand(message)
+        }
+
+        val voice = button("🎤 VOICE COMMAND") {
             startVoice()
         }
 
-        settings.setOnClickListener {
-            openSettings()
+        val wake = button("⚡ HEY JARVIS") {
+            startWakeService()
         }
 
-        camera.setOnClickListener {
+        val stop = button("■ STOP MICROPHONE") {
+            stopWakeService()
+        }
+
+        val youtube = button("▶ YOUTUBE") {
+            openUrl("https://www.youtube.com")
+        }
+
+        val google = button("🌐 GOOGLE SEARCH") {
+            openUrl("https://www.google.com")
+        }
+
+        val camera = button("📷 CAMERA") {
             openCamera()
         }
 
-        youtube.setOnClickListener {
-            openYouTube()
+        val settings = button("⚙ SETTINGS") {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
         }
 
-        browser.setOnClickListener {
-            openBrowser()
+        val calculator = button("🧮 CALCULATOR") {
+            openCalculator()
         }
 
-        root.addView(title)
+        val clear = button("CLEAR CHAT") {
+            chat.removeAllViews()
+            addMessage("JARVIS", "Суҳбат тоза карда шуд.")
+        }
+
+        root.addView(header)
         root.addView(subtitle)
         root.addView(status)
-        root.addView(circle)
-        root.addView(listening)
-        root.addView(answer)
+        root.addView(robot)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
         root.addView(input)
         root.addView(send)
         root.addView(voice)
-        root.addView(settings)
-        root.addView(camera)
+        root.addView(wake)
+        root.addView(stop)
         root.addView(youtube)
-        root.addView(browser)
+        root.addView(google)
+        root.addView(camera)
+        root.addView(settings)
+        root.addView(calculator)
+        root.addView(clear)
 
-        setContentView(scroll)
+        setContentView(root)
+
+        addMessage(
+            "JARVIS",
+            "Салом! Ман JARVIS ҳастам. Ба шумо чӣ ёрӣ расонам?"
+        )
     }
 
-    private fun makeBox(): GradientDrawable {
+    private fun box(): GradientDrawable {
         return GradientDrawable().apply {
             setColor(Color.rgb(10, 22, 45))
             setStroke(2, cyan)
-            cornerRadius = 22f
+            cornerRadius = 20f
         }
     }
 
-    private fun makeButton(text: String): Button {
+    private fun button(
+        text: String,
+        action: () -> Unit
+    ): Button {
         return Button(this).apply {
             this.text = text
-            textSize = 13f
+            textSize = 12f
             isAllCaps = false
             setTextColor(cyan)
-            background = makeBox()
+            background = box()
 
-            val params = LinearLayout.LayoutParams(
+            layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                58
-            )
+                55
+            ).apply {
+                setMargins(0, 5, 0, 5)
+            }
 
-            params.setMargins(0, 8, 0, 8)
-            layoutParams = params
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun addMessage(
+        sender: String,
+        message: String
+    ) {
+        val view = TextView(this).apply {
+            text = "$sender:\n$message"
+            textSize = 16f
+            setTextColor(white)
+            setPadding(15, 12, 15, 12)
+            background = box()
+        }
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        params.setMargins(0, 7, 0, 7)
+        chat.addView(view, params)
+    }
+
+    private fun processCommand(raw: String) {
+
+        val message = raw.trim()
+        val command = message.lowercase(Locale.ROOT)
+
+        if (message.isBlank()) return
+
+        addMessage("YOU", message)
+
+        when {
+
+            command.contains("салом") ->
+                reply("Салом! Ман JARVIS ҳастам.")
+
+            command.contains("номат") ->
+                reply("Номи ман JARVIS аст.")
+
+            command.contains("ту кистӣ") ->
+                reply("Ман ёрдамчии шахсии JARVIS ҳастам.")
+
+            command.contains("соат") ->
+                reply(
+                    "Соат: " +
+                    SimpleDateFormat(
+                        "HH:mm",
+                        Locale.getDefault()
+                    ).format(Date())
+                )
+
+            command.contains("сана") ->
+                reply(
+                    "Сана: " +
+                    SimpleDateFormat(
+                        "dd.MM.yyyy",
+                        Locale.getDefault()
+                    ).format(Date())
+                )
+
+            command.contains("youtube") ||
+            command.contains("ютуб") -> {
+                openUrl("https://www.youtube.com")
+                reply("YouTube кушода мешавад.")
+            }
+
+            command.contains("google") ||
+            command.contains("ҷустуҷӯ") -> {
+                openUrl(
+                    "https://www.google.com/search?q=" +
+                    Uri.encode(message)
+                )
+                reply("Ҷустуҷӯ оғоз шуд.")
+            }
+
+            command.contains("камера") -> {
+                openCamera()
+                reply("Камера кушода мешавад.")
+            }
+
+            command.contains("танзимот") -> {
+                startActivity(
+                    Intent(Settings.ACTION_SETTINGS)
+                )
+                reply("Танзимот кушода мешавад.")
+            }
+
+            command.contains("ҳисобкунак") ||
+            command.contains("калькулятор") -> {
+                openCalculator()
+            }
+
+            command.contains("ташаккур") ->
+                reply("Марҳамат!")
+
+            command.contains("хайр") ->
+                reply("То дидор!")
+
+            command.contains("тарҷума") ->
+                reply("Барои тарҷума матнро бо калимаи тарҷума фиристед.")
+
+            command.contains("обу ҳаво") ->
+                openUrl("https://www.google.com/search?q=weather")
+
+            command.contains("хабар") ->
+                openUrl("https://news.google.com")
+
+            command.contains("таърих") ->
+                reply("Имрӯз: " +
+                    SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date()))
+
+            else ->
+                reply(
+                    "Фармон қабул шуд. Барои ҷавобҳои пурраи зеҳни сунъӣ сервери AI пайваст кардан лозим аст."
+                )
+        }
+    }
+
+    private fun reply(message: String) {
+        addMessage("JARVIS", message)
+        speak(message)
+    }
+
+    private fun speak(message: String) {
+        if (ttsReady) {
+            tts.speak(
+                message,
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                "JARVIS"
+            )
+        }
+    }
+
+    override fun onInit(result: Int) {
+        if (result == TextToSpeech.SUCCESS) {
+            val language = tts.setLanguage(Locale("ru"))
+            ttsReady = language >= TextToSpeech.LANG_AVAILABLE
         }
     }
 
     private fun startVoice() {
+
+        if (checkSelfPermission(
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                100
+            )
+            return
+        }
+
         try {
             val intent = Intent(
                 RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-            )
-
-            intent.putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE,
-                "tg-TJ"
             )
 
             intent.putExtra(
@@ -188,98 +368,58 @@ class MainActivity : Activity() {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
 
-            startActivityForResult(intent, 100)
+            intent.putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                "tg-TJ"
+            )
+
+            startActivityForResult(intent, 101)
 
         } catch (e: Exception) {
-            answer.text = "Шинохтани овоз дастрас нест."
+            reply("Шинохтани овоз дастрас нест.")
         }
     }
 
-    private fun respond(text: String) {
-
-        val message = text.trim().lowercase()
-
-        when {
-
-            message.contains("youtube") ||
-            message.contains("ютуб") ->
-                openYouTube()
-
-            message.contains("камера") ->
-                openCamera()
-
-            message.contains("танзимот") ->
-                openSettings()
-
-            message.contains("браузер") ||
-            message.contains("интернет") ->
-                openBrowser()
-
-            message.contains("ҳисобкунак") ||
-            message.contains("калькулятор") ->
-                openCalculator()
-
-            message.contains("салом") ->
-                speak("Салом! Ман JARVIS ҳастам.")
-
-            message.contains("номат") ->
-                speak("Номи ман JARVIS аст.")
-
-            message.contains("ту кистӣ") ->
-                speak("Ман ёрдамчии шахсии JARVIS ҳастам.")
-
-            message.contains("соат") ->
-                speak(
-                    "Соати ҳозира: " +
-                    SimpleDateFormat(
-                        "HH:mm",
-                        Locale.getDefault()
-                    ).format(Date())
+    private fun startWakeService() {
+        try {
+            val intent = Intent(this, WakeWordService::class.java)
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(
+                    arrayOf(Manifest.permission.RECORD_AUDIO),
+                    100
                 )
+                return
+            }
 
-            message.contains("сана") ->
-                speak(
-                    "Имрӯз: " +
-                    SimpleDateFormat(
-                        "dd.MM.yyyy",
-                        Locale.getDefault()
-                    ).format(Date())
-                )
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
 
-            message.contains("ташаккур") ->
-                speak("Марҳамат!")
+            status.text = "● MICROPHONE ACTIVE"
 
-            message.contains("хайр") ->
-                speak("Хайр! То дидор.")
-
-            message.isEmpty() ->
-                speak("Лутфан фармон диҳед.")
-
-            else ->
-                speak("Фармони шумо қабул шуд. " +
-                      "Ин имконият ҳоло дастрас нест.")
+        } catch (e: Exception) {
+            reply("Хизмати HEY JARVIS ҳоло дастрас нест.")
         }
-
-        input.text.clear()
     }
 
-    private fun speak(text: String) {
-        answer.text = text
+    private fun stopWakeService() {
+        stopService(Intent(this, WakeWordService::class.java))
+        status.text = "● MICROPHONE OFF"
+        reply("Микрофон хомӯш карда шуд.")
+    }
 
-        if (ttsReady) {
-            tts.speak(
-                text,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "jarvis"
+    private fun openUrl(url: String) {
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
             )
+        } catch (e: Exception) {
+            reply("Саҳифа кушода нашуд.")
         }
-    }
-
-    private fun openSettings() {
-        startActivity(
-            Intent(Settings.ACTION_SETTINGS)
-        )
     }
 
     private fun openCamera() {
@@ -288,31 +428,7 @@ class MainActivity : Activity() {
                 Intent(MediaStore.ACTION_IMAGE_CAPTURE)
             )
         } catch (e: Exception) {
-            answer.text = "Камера дастрас нест."
-        }
-    }
-
-    private fun openYouTube() {
-        try {
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://www.youtube.com")
-            )
-            startActivity(intent)
-        } catch (e: Exception) {
-            answer.text = "YouTube кушода нашуд."
-        }
-    }
-
-    private fun openBrowser() {
-        try {
-            val intent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://www.google.com")
-            )
-            startActivity(intent)
-        } catch (e: Exception) {
-            answer.text = "Браузер кушода нашуд."
+            reply("Камера дастрас нест.")
         }
     }
 
@@ -325,7 +441,7 @@ class MainActivity : Activity() {
         if (intent != null) {
             startActivity(intent)
         } else {
-            answer.text = "Ҳисобкунак ёфт нашуд."
+            reply("Ҳисобкунак ёфт нашуд.")
         }
     }
 
@@ -340,16 +456,16 @@ class MainActivity : Activity() {
             data
         )
 
-        if (requestCode == 100 && resultCode == RESULT_OK) {
-
+        if (requestCode == 101 &&
+            resultCode == RESULT_OK
+        ) {
             val results = data?.getStringArrayListExtra(
                 RecognizerIntent.EXTRA_RESULTS
             )
 
-            val spoken = results?.firstOrNull() ?: ""
+            val spoken = results?.firstOrNull().orEmpty()
 
-            input.setText(spoken)
-            respond(spoken)
+            processCommand(spoken)
         }
     }
 
@@ -358,7 +474,6 @@ class MainActivity : Activity() {
             tts.stop()
             tts.shutdown()
         }
-
         super.onDestroy()
     }
 }
