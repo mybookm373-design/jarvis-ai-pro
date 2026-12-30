@@ -19,9 +19,11 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(5, 12, 30)
         window.navigationBarColor = Color.BLACK
 
-        tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                ttsReady = tts.language = Locale("ru") != TextToSpeech.LANG_MISSING_DATA
+        tts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val languageResult = tts.setLanguage(Locale("ru"))
+                ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                        languageResult != TextToSpeech.LANG_NOT_SUPPORTED
             }
         }
 
@@ -39,6 +41,7 @@ class MainActivity : Activity() {
 
         val subtitle = TextView(this)
         subtitle.text = "YOUR PERSONAL AI ASSISTANT"
+        subtitle.textSize = 13f
         subtitle.setTextColor(Color.WHITE)
         subtitle.gravity = Gravity.CENTER
 
@@ -52,6 +55,7 @@ class MainActivity : Activity() {
         input.hint = "Ба JARVIS нависед..."
         input.setHintTextColor(Color.GRAY)
         input.setTextColor(Color.WHITE)
+        input.setPadding(20, 15, 20, 15)
 
         val button = Button(this)
         button.text = "SEND MESSAGE"
@@ -64,18 +68,31 @@ class MainActivity : Activity() {
         answer.setPadding(10, 30, 10, 30)
 
         button.setOnClickListener {
+
             val message = input.text.toString().trim()
 
             if (message.isNotEmpty()) {
-                val reply = "Шумо навиштед: $message\n\nJARVIS фармони шуморо қабул кард."
+
+                val reply = when (message.lowercase()) {
+                    "салом" -> "Салом! Хуш омадед. Ман JARVIS ҳастам."
+                    "номат чист?" -> "Номи ман JARVIS аст."
+                    "ту кистӣ?" -> "Ман ёрдамчии шахсии шумо ҳастам."
+                    else -> "Фармони шумо қабул шуд: $message"
+                }
 
                 answer.text = reply
 
                 if (ttsReady) {
-                    tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+                    tts.speak(
+                        reply,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "jarvis"
+                    )
                 }
 
                 input.text.clear()
+
             } else {
                 answer.text = "Лутфан аввал паём нависед!"
             }
@@ -84,4 +101,18 @@ class MainActivity : Activity() {
         layout.addView(title)
         layout.addView(subtitle)
         layout.addView(status)
-       
+        layout.addView(input)
+        layout.addView(button)
+        layout.addView(answer)
+
+        setContentView(layout)
+    }
+
+    override fun onDestroy() {
+        if (::tts.isInitialized) {
+            tts.stop()
+            tts.shutdown()
+        }
+        super.onDestroy()
+    }
+}
