@@ -3,73 +3,99 @@ package com.jarvis.ai
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.widget.*
-import android.speech.tts.TextToSpeech
-import android.speech.RecognizerIntent
 import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 
 class MainActivity : Activity() {
 
-    private lateinit var tts: TextToSpeech
-    private lateinit var input: EditText
     private lateinit var answer: TextView
+    private lateinit var input: EditText
+    private lateinit var tts: TextToSpeech
     private var ttsReady = false
+
+    private val cyan = Color.rgb(0, 220, 255)
+    private val background = Color.rgb(3, 9, 24)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.rgb(5, 12, 30)
-        window.navigationBarColor = Color.BLACK
+        window.statusBarColor = background
+        window.navigationBarColor = background
 
-        tts = TextToSpeech(this) { result ->
-            if (result == TextToSpeech.SUCCESS) {
-                var language = tts.setLanguage(Locale("tg"))
-                if (language == TextToSpeech.LANG_NOT_SUPPORTED ||
-                    language == TextToSpeech.LANG_MISSING_DATA) {
-                    language = tts.setLanguage(Locale("ru"))
-                }
-                ttsReady = language >= TextToSpeech.LANG_AVAILABLE
+        tts = TextToSpeech(this) {
+            if (it == TextToSpeech.SUCCESS) {
+                ttsReady = tts.setLanguage(Locale("ru")) >=
+                        TextToSpeech.LANG_AVAILABLE
             }
         }
 
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.gravity = Gravity.CENTER
-        layout.setPadding(25, 30, 25, 30)
-        layout.setBackgroundColor(Color.rgb(5, 12, 30))
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(22, 25, 22, 20)
+        root.gravity = Gravity.CENTER_HORIZONTAL
+        root.setBackgroundColor(background)
 
         val title = TextView(this)
         title.text = "J.A.R.V.I.S"
-        title.textSize = 36f
-        title.setTextColor(Color.CYAN)
+        title.textSize = 34f
+        title.typeface = Typeface.DEFAULT_BOLD
+        title.setTextColor(cyan)
         title.gravity = Gravity.CENTER
 
+        val subtitle = TextView(this)
+        subtitle.text = "PERSONAL AI ASSISTANT"
+        subtitle.textSize = 12f
+        subtitle.setTextColor(Color.LTGRAY)
+        subtitle.gravity = Gravity.CENTER
+
         val status = TextView(this)
-        status.text = "● SYSTEM ONLINE"
-        status.textSize = 18f
+        status.text = "\n● SYSTEM ONLINE\n"
+        status.textSize = 15f
         status.setTextColor(Color.GREEN)
         status.gravity = Gravity.CENTER
 
-        input = EditText(this)
-        input.hint = "Ба JARVIS нависед..."
-        input.setHintTextColor(Color.GRAY)
-        input.setTextColor(Color.WHITE)
-        input.setPadding(20, 20, 20, 20)
+        val circle = TextView(this)
+        circle.text = "◉"
+        circle.textSize = 105f
+        circle.setTextColor(cyan)
+        circle.gravity = Gravity.CENTER
+        circle.setPadding(0, 20, 0, 20)
 
-        val send = Button(this)
-        send.text = "SEND MESSAGE"
-
-        val voice = Button(this)
-        voice.text = "🎤 VOICE COMMAND"
+        val listening = TextView(this)
+        listening.text = "JARVIS IS READY"
+        listening.textSize = 14f
+        listening.setTextColor(cyan)
+        listening.gravity = Gravity.CENTER
 
         answer = TextView(this)
         answer.text = "Салом! Ман JARVIS ҳастам."
-        answer.textSize = 18f
+        answer.textSize = 16f
         answer.setTextColor(Color.WHITE)
         answer.gravity = Gravity.CENTER
-        answer.setPadding(10, 30, 10, 30)
+        answer.setPadding(15, 20, 15, 20)
+        answer.background = box()
+
+        input = EditText(this)
+        input.hint = "Ба JARVIS фармон диҳед..."
+        input.setHintTextColor(Color.GRAY)
+        input.setTextColor(Color.WHITE)
+        input.setSingleLine(true)
+        input.background = box()
+        input.setPadding(18, 12, 18, 12)
+
+        val send = makeButton("SEND MESSAGE")
+        val voice = makeButton("🎤  VOICE COMMAND")
+        val apps = makeButton("📱  OPEN SETTINGS")
+        val time = makeButton("🕒  TIME & DATE")
 
         send.setOnClickListener {
             respond(input.text.toString())
@@ -94,14 +120,53 @@ class MainActivity : Activity() {
             }
         }
 
-        layout.addView(title)
-        layout.addView(status)
-        layout.addView(input)
-        layout.addView(send)
-        layout.addView(voice)
-        layout.addView(answer)
+        apps.setOnClickListener {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+        }
 
-        setContentView(layout)
+        time.setOnClickListener {
+            answer.text = "Вақт: " +
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) +
+                "\nСана: " +
+                SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
+        }
+
+        root.addView(title)
+        root.addView(subtitle)
+        root.addView(status)
+        root.addView(circle)
+        root.addView(listening)
+        root.addView(answer)
+        root.addView(input)
+        root.addView(send)
+        root.addView(voice)
+        root.addView(apps)
+        root.addView(time)
+
+        setContentView(root)
+    }
+
+    private fun box(): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(Color.rgb(10, 22, 45))
+            setStroke(2, cyan)
+            cornerRadius = 22f
+        }
+    }
+
+    private fun makeButton(text: String): Button {
+        return Button(this).apply {
+            this.text = text
+            textSize = 13f
+            setTextColor(cyan)
+            background = box()
+            isAllCaps = false
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 58
+            )
+            params.setMargins(0, 8, 0, 8)
+            layoutParams = params
+        }
     }
 
     private fun respond(text: String) {
@@ -109,41 +174,27 @@ class MainActivity : Activity() {
 
         val reply = when {
             message.contains("салом") ->
-                "Салом! Хуш омадед. Ман JARVIS ҳастам."
+                "Салом! Ман JARVIS ҳастам."
 
             message.contains("номат") ->
                 "Номи ман JARVIS аст."
 
-            message.contains("ту кистӣ") ->
-                "Ман ёрдамчии шахсии шумо ҳастам."
-
             message.contains("соат") ->
-                "Соати ҳозира: ${
-                    java.text.SimpleDateFormat(
-                        "HH:mm",
-                        Locale.getDefault()
-                    ).format(java.util.Date())
-                }"
+                "Соати ҳозира: " +
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
             message.contains("сана") ->
-                "Имрӯз ${
-                    java.text.SimpleDateFormat(
-                        "dd.MM.yyyy",
-                        Locale.getDefault()
-                    ).format(java.util.Date())
-                } аст."
+                "Имрӯз: " +
+                SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
 
-            message.contains("ташаккур") ->
-                "Марҳамат! Ҳамеша омодаи кӯмак ҳастам."
-
-            message.contains("хайр") ->
-                "Хайр! То дидор."
+            message.contains("танзимот") ->
+                "Барои кушодани танзимот тугмаи OPEN SETTINGS-ро пахш кунед."
 
             message.isEmpty() ->
-                "Лутфан савол нависед."
+                "Лутфан фармон диҳед."
 
             else ->
-                "Ин саволро ҳоло намедонам. Ба зудӣ имкониятҳои зеҳни сунъӣ илова мешаванд."
+                "Фармон қабул шуд. Барои ҷавоби зеҳни сунъӣ баъдтар пайваст мешавем."
         }
 
         answer.text = reply
