@@ -11,6 +11,7 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var tts: TextToSpeech
+    private var ttsReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -18,8 +19,10 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(5, 12, 30)
         window.navigationBarColor = Color.BLACK
 
-        tts = TextToSpeech(this) {
-            tts.language = Locale.US
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                ttsReady = tts.language = Locale("ru") != TextToSpeech.LANG_MISSING_DATA
+            }
         }
 
         val layout = LinearLayout(this)
@@ -36,7 +39,6 @@ class MainActivity : Activity() {
 
         val subtitle = TextView(this)
         subtitle.text = "YOUR PERSONAL AI ASSISTANT"
-        subtitle.textSize = 13f
         subtitle.setTextColor(Color.WHITE)
         subtitle.gravity = Gravity.CENTER
 
@@ -50,7 +52,6 @@ class MainActivity : Activity() {
         input.hint = "Ба JARVIS нависед..."
         input.setHintTextColor(Color.GRAY)
         input.setTextColor(Color.WHITE)
-        input.setPadding(20, 15, 20, 15)
 
         val button = Button(this)
         button.text = "SEND MESSAGE"
@@ -63,28 +64,24 @@ class MainActivity : Activity() {
         answer.setPadding(10, 30, 10, 30)
 
         button.setOnClickListener {
-            val message = input.text.toString()
+            val message = input.text.toString().trim()
 
-            if (message.isNotBlank()) {
-                val reply = "Салом! Ман JARVIS ҳастам. Фармони шуморо гирифтам."
+            if (message.isNotEmpty()) {
+                val reply = "Шумо навиштед: $message\n\nJARVIS фармони шуморо қабул кард."
+
                 answer.text = reply
-                tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, null)
+
+                if (ttsReady) {
+                    tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+                }
+
                 input.text.clear()
+            } else {
+                answer.text = "Лутфан аввал паём нависед!"
             }
         }
 
         layout.addView(title)
         layout.addView(subtitle)
         layout.addView(status)
-        layout.addView(input)
-        layout.addView(button)
-        layout.addView(answer)
-
-        setContentView(layout)
-    }
-
-    override fun onDestroy() {
-        tts.shutdown()
-        super.onDestroy()
-    }
-}
+       
